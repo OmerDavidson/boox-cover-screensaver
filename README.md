@@ -73,6 +73,17 @@ This creates the file `Screensaver/current_book.jpg` in the Boox's internal stor
 
 Press the power button. The sleep screen should show your book's cover. Open a different book, put it to sleep again, and the cover should change.
 
+### Optional: power-off image
+
+The screen shown when the Boox is **turned off** (not just asleep) can't be updated automatically. When you pick an image for it, Boox saves a private copy that other apps can't change.
+
+You can still use the current cover there, but you have to refresh it yourself:
+
+1. **Apps → Screensaver →** **Power-off image settings** tab.
+2. Choose **current_book** and confirm.
+
+When you start a new book, repeat this and **tap `current_book` again, even if it's already selected**. Boox only re-copies the image when you tap it. The preview will already show the new cover.
+
 ---
 
 ## Troubleshooting
