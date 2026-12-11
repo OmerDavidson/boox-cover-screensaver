@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.coversaver" android:versionCode="1" android:versionName="1.0">
+    package="dev.coversaver" android:versionCode="2" android:versionName="1.0.1">
 
     <!-- target 29 + legacy storage = plain file access on the Boox's Android 11, no "all files" permission dance -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="29" />

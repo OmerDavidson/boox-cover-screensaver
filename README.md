@@ -47,6 +47,12 @@ Boox automatically "freezes" (disables) newly installed apps. A frozen Cover Sav
 
 Optional: on the same screen you can turn off **"Auto-freeze apps after installing"** so this doesn't happen to future apps.
 
+Then let it keep running in the background:
+
+1. Still in the **Apps** tab, **long-press** the Cover Saver icon → **Optimize**.
+2. Open the **Others** tab.
+3. Tap **Stay Active in the Background** (default: 5 minutes) → choose **Unlimited** → **OK**.
+
 ### 3. Start Cover Saver
 
 1. In the **Apps** tab, tap **Cover Saver**.
@@ -93,6 +99,7 @@ When you start a new book, repeat this and **tap `current_book` again, even if i
 | Sleep screen still shows the old/default image | Make sure Cover Saver isn't frozen (step 2), then tap Cover Saver in Apps again. Make sure **only** `current_book` is ticked in the Screensaver app (step 5). |
 | `current_book` isn't in the Screensaver app's list | Do step 4 (open a book), then tap refresh ⟳ in the Screensaver app. |
 | Shows the previous book's cover | A book needs to be opened once in the built-in reader before its cover can be used. Open the book, then sleep the device. |
+| Sleep right after opening a new book shows the previous cover | Cover Saver checks every 15 seconds while the screen is on. Wait a few seconds after opening a book before sleeping. |
 | Stopped working after a reboot or firmware update | Repeat steps 2 and 3. A firmware update may have changed how Boox stores things. Please open an issue. |
 
 ### Uninstall
@@ -105,7 +112,8 @@ Long-press **Cover Saver** in Apps → **Uninstall**. Then in the Screensaver ap
 
 - The Boox reader keeps a database of your books (`content://com.onyx.content.database.ContentProvider/Metadata`) and caches a full-size cover for each one (`Thumbnail` table, `thumbnailKind = 'Original'`).
 - The Boox screensaver re-reads its selected image file every time the device sleeps.
-- Cover Saver runs a small background service. Whenever the reader's database changes (you open a book), and on every screen-off, it copies the cover of the most recently opened book over `/sdcard/Screensaver/current_book.jpg`.
+- Cover Saver copies the cover of the most recently opened book over `/sdcard/Screensaver/current_book.jpg`. It checks when the reader's database changes, every 15 seconds while the screen is on, and at screen-off. It does nothing while the device is asleep.
+- It starts at boot. Boox background-restricts sideloaded apps on every boot, which blocks normal background services, so the work runs in the process Android starts for the boot event.
 
 All the code is in [`src/dev/coversaver/CoverService.java`](src/dev/coversaver/CoverService.java).
 

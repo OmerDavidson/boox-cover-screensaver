@@ -36,32 +36,48 @@ public class CoverService extends Service {
     // Must be selected once in Apps > Screensaver > Choose image (local tab).
     static final File OUT = new File("/storage/emulated/0/Screensaver/current_book.jpg");
     static String lastCover;
-
-    final BroadcastReceiver screenOff = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { update(c); }
+    static Context app;
+    static final Handler main = new Handler(Looper.getMainLooper());
+    // ponytail: 15s poll while the screen is on; sleeping within 15s of opening a new book can still show the old cover.
+    static final Runnable poll = new Runnable() {
+        @Override public void run() { update(app); main.postDelayed(this, 15_000); }
     };
 
+    /**
+     * Keeps the cover current for the life of the process. Process-level rather than tied to the service:
+     * Boox background-restricts sideloaded apps on every boot, which blocks starting the service from the
+     * boot receiver, but the receiver's process keeps running.
+     * - DB observer: instant, but Android 11 holds it back while the process is "cached" (no service running).
+     * - Poll while the screen is on: covers that case. Stops while asleep, so standby costs nothing.
+     * - Screen-off: last-chance update (it can lose the race with the screensaver reading the file).
+     */
+    static synchronized void watch(Context c) {
+        if (app != null) return;
+        app = c.getApplicationContext();
+        app.getContentResolver().registerContentObserver(Uri.parse(DB), true, new ContentObserver(main) {
+            @Override public void onChange(boolean self) { update(app); }
+        });
+        IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        screen.addAction(Intent.ACTION_SCREEN_ON);
+        app.registerReceiver(new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                main.removeCallbacks(poll);
+                if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) main.post(poll); else update(app);
+            }
+        }, screen);
+        main.post(poll);
+    }
+
+    /** Foreground service only keeps the process from being killed; the work is in watch(). */
     @Override public void onCreate() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("main", "Cover Saver", NotificationManager.IMPORTANCE_MIN));
         startForeground(1, new Notification.Builder(this, "main")
                 .setSmallIcon(android.R.drawable.ic_menu_gallery)
                 .setContentTitle("Screensaver follows current book").build());
-        // Screen-off alone races the screensaver (it reads the file before our broadcast lands),
-        // so primarily update the moment the reader touches its DB, i.e. when a book is opened.
-        getContentResolver().registerContentObserver(Uri.parse(DB), true, dbChanged);
-        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
-        update(this);
+        watch(this);
     }
 
-    final ContentObserver dbChanged = new ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override public void onChange(boolean self) { update(CoverService.this); }
-    };
-
-    @Override public void onDestroy() {
-        unregisterReceiver(screenOff);
-        getContentResolver().unregisterContentObserver(dbChanged);
-    }
     @Override public int onStartCommand(Intent i, int f, int id) { return START_STICKY; }
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -94,7 +110,12 @@ public class CoverService extends Service {
     static void start(Context c) { c.startForegroundService(new Intent(c, CoverService.class)); }
 
     public static class Boot extends BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) { start(c); }
+        @Override public void onReceive(Context c, Intent i) {
+            // ponytail: without the service the process is a plain cached process, so Android may kill it
+            // under memory pressure; it comes back on the next boot or when the app is opened.
+            watch(c);
+            try { start(c); } catch (RuntimeException e) { Log.w(TAG, "service blocked at boot, watching anyway", e); }
+        }
     }
 
     /** Launcher icon: asks for storage access once, then starts the service. */
